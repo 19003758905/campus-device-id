@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e6f0ed">
+  <meta name="referrer" content="no-referrer">
+  <title>设备ID</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="identifier.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="screen">
+    <div class="state loading-state" id="loadingView" role="status" aria-label="正在读取设备ID">
+      <span class="spinner" aria-hidden="true"></span>
+    </div>
+
+    <p class="outside-message" id="outsideView" hidden>请使用今日校园App扫描</p>
+
+    <section class="success-state" id="successView" aria-label="设备ID" hidden>
+      <div class="identifier" id="identifierText"></div>
+      <button class="copy-button" id="copyButton" type="button">复制ID</button>
+      <p class="warning">只有配置了这个id才不会被封号哦~</p>
+    </section>
+  </main>
+</body>
+</html>
