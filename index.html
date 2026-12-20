@@ -7,9 +7,150 @@
   <meta name="theme-color" content="#e6f0ed">
   <meta name="referrer" content="no-referrer">
   <title>设备ID</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="identifier.js" defer></script>
-  <script src="app.js" defer></script>
+  <style>
+:root {
+  --ink: #102f3a;
+  --teal: #087d74;
+  --teal-dark: #075e58;
+  --paper: #e6f0ed;
+  --line: #b6cfca;
+  --warning: #875800;
+  --sans: "Avenir Next", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: "SFMono-Regular", "Cascadia Mono", "Liberation Mono", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--paper);
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 92% 8%, rgba(8, 125, 116, 0.12) 0 110px, transparent 111px),
+    linear-gradient(145deg, #d9ebe7 0%, #eef5f3 50%, #dce9ee 100%);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.screen {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(28px, env(safe-area-inset-top)) 22px max(28px, env(safe-area-inset-bottom));
+}
+
+.state {
+  grid-area: 1 / 1;
+}
+
+.spinner {
+  width: 42px;
+  height: 42px;
+  display: block;
+  border: 4px solid rgba(8, 125, 116, 0.18);
+  border-top-color: var(--teal);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.outside-message {
+  grid-area: 1 / 1;
+  width: min(100%, 560px);
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(24px, 7vw, 34px);
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.success-state {
+  grid-area: 1 / 1;
+  width: min(100%, 680px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.identifier {
+  width: 100%;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: clamp(22px, 7vw, 38px);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.copy-button {
+  min-width: 152px;
+  min-height: 50px;
+  margin-top: 24px;
+  padding: 12px 28px;
+  border: 0;
+  border-radius: 14px 14px 14px 4px;
+  color: #ffffff;
+  background: var(--ink);
+  box-shadow: 0 10px 24px rgba(16, 47, 58, 0.18);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.copy-button:hover {
+  background: #17434f;
+}
+
+.copy-button:active {
+  transform: translateY(1px);
+}
+
+.copy-button:focus-visible {
+  outline: 3px solid #f2b63d;
+  outline-offset: 3px;
+}
+
+.warning {
+  margin: 27px 0 0;
+  color: var(--warning);
+  font-size: clamp(15px, 4.4vw, 18px);
+  font-weight: 750;
+  line-height: 1.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 1.8s;
+  }
+}
+
+  </style>
 </head>
 <body>
   <main class="screen">
@@ -25,5 +166,267 @@
       <p class="warning">只有配置了这个id才不会被封号哦~</p>
     </section>
   </main>
+  <script>
+(function attachIdentifierCore(root, factory) {
+  "use strict";
+
+  var api = factory();
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.IdentifierCore = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function createIdentifierCore() {
+  "use strict";
+
+  function scalarValue(value) {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return String(value);
+    }
+    if (typeof value !== "string") {
+      return null;
+    }
+    var trimmed = value.trim();
+    return trimmed || null;
+  }
+
+  function normalizeIdentifier(payload) {
+    if (typeof payload === "string" || typeof payload === "number") {
+      return scalarValue(payload);
+    }
+    if (!payload || typeof payload !== "object") {
+      return null;
+    }
+
+    var fields = ["uuid", "deviceId", "id"];
+    for (var index = 0; index < fields.length; index += 1) {
+      var value = scalarValue(payload[fields[index]]);
+      if (value) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  return {
+    normalizeIdentifier: normalizeIdentifier
+  };
+});
+
+  </script>
+  <script>
+(function startDeviceIdentifierPage() {
+  "use strict";
+
+  var core = window.IdentifierCore;
+  var views = {
+    loading: document.getElementById("loadingView"),
+    outside: document.getElementById("outsideView"),
+    success: document.getElementById("successView")
+  };
+  var identifierText = document.getElementById("identifierText");
+  var copyButton = document.getElementById("copyButton");
+
+  var received = false;
+  var identifier = "";
+  var retryTimers = [];
+  var deadlineTimer = 0;
+  var copyTimer = 0;
+
+  function platformKind() {
+    var userAgent = navigator.userAgent || "";
+    var isIPadDesktopMode = /Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1;
+    return /iPad|iPhone|iPod/i.test(userAgent) || isIPadDesktopMode ? "ios" : "android";
+  }
+
+  function setView(name) {
+    views.loading.hidden = name !== "loading";
+    views.outside.hidden = name !== "outside";
+    views.success.hidden = name !== "success";
+  }
+
+  function stopWaiting() {
+    retryTimers.forEach(window.clearTimeout);
+    window.clearTimeout(deadlineTimer);
+  }
+
+  function hasCordovaExec() {
+    return Boolean(window.cordova && typeof window.cordova.exec === "function");
+  }
+
+  function acceptPayload(payload) {
+    if (received) {
+      return;
+    }
+    var value = core.normalizeIdentifier(payload);
+    if (!value) {
+      return;
+    }
+
+    received = true;
+    identifier = value;
+    stopWaiting();
+    identifierText.textContent = value;
+    setView("success");
+  }
+
+  function invokeMampDevice() {
+    if (received || !hasCordovaExec()) {
+      return;
+    }
+    try {
+      window.cordova.exec(
+        acceptPayload,
+        function ignoreNativeError() {},
+        "MAMPDevice",
+        "getDeviceInfo",
+        []
+      );
+    } catch (error) {
+      // Some Android Cordova versions throw until the native bridge secret is ready.
+    }
+  }
+
+  function invokeBhMobile() {
+    if (received) {
+      return;
+    }
+    try {
+      var bridge = window.BH_MOBILE;
+      if (bridge && bridge.device && typeof bridge.device.getDeviceId === "function") {
+        bridge.device.getDeviceId(acceptPayload);
+      }
+    } catch (error) {
+      // Legacy bridge failures must not block normal retries.
+    }
+  }
+
+  function invokeWindowDevice() {
+    if (received) {
+      return;
+    }
+    try {
+      if (window.device && window.device.uuid) {
+        acceptPayload({ deviceId: window.device.uuid });
+      }
+    } catch (error) {
+      // Ignore incompatible globals.
+    }
+  }
+
+  function attemptAll() {
+    if (received) {
+      return;
+    }
+    invokeMampDevice();
+    invokeBhMobile();
+    invokeWindowDevice();
+  }
+
+  function showOutsideMessage() {
+    if (!received) {
+      setView("outside");
+    }
+  }
+
+  function legacyCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    area.style.top = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    var copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (error) {
+      copied = false;
+    }
+    area.remove();
+    return copied;
+  }
+
+  function showCopied(copied) {
+    window.clearTimeout(copyTimer);
+    copyButton.textContent = copied ? "已复制" : "请长按ID复制";
+    copyTimer = window.setTimeout(function resetButton() {
+      copyButton.textContent = "复制ID";
+    }, 1800);
+  }
+
+  function copyIdentifier() {
+    if (!identifier) {
+      return;
+    }
+    var fallback = function useFallback() {
+      showCopied(legacyCopy(identifier));
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(identifier).then(function copied() {
+        showCopied(true);
+      }, fallback);
+      return;
+    }
+    fallback();
+  }
+
+  function loadBridgeScript() {
+    if (hasCordovaExec()) {
+      return;
+    }
+    var runtime = platformKind() === "ios"
+      ? {
+          remote: "https://static.campushoy.com/innerjs/cordova_ios.js",
+          integrity: "sha256-idpw7eKOjXGpChMlYF33VXWCJ/WkrklauuOLgvCi4K8=",
+          local: "vendor/cordova-ios.js"
+        }
+      : {
+          remote: "https://static.campushoy.com/innerjs/cordova_android.js",
+          integrity: "sha256-svD8oIuQSkPUfcrUVi+eXfoR7dbjIba6Yww2L4VpYe4=",
+          local: "vendor/cordova-android.js"
+        };
+
+    function appendRuntime(source, integrity, onFailure) {
+      var script = document.createElement("script");
+      script.async = true;
+      if (integrity) {
+        script.crossOrigin = "anonymous";
+        script.integrity = integrity;
+      }
+      script.addEventListener("load", invokeMampDevice);
+      script.addEventListener("error", onFailure);
+      script.src = source;
+      document.head.appendChild(script);
+    }
+
+    appendRuntime(runtime.remote, runtime.integrity, function loadPinnedFallback() {
+      appendRuntime(runtime.local, "", function runtimeLoadFailed() {});
+    });
+  }
+
+  copyButton.addEventListener("click", copyIdentifier);
+  document.addEventListener("deviceready", attemptAll, false);
+
+  setView("loading");
+  loadBridgeScript();
+
+  [120, 350, 800, 1500, 2600].forEach(function scheduleAttempt(delay, index) {
+    retryTimers.push(window.setTimeout(function retryAttempt() {
+      invokeMampDevice();
+      if (index >= 2) {
+        invokeBhMobile();
+        invokeWindowDevice();
+      }
+    }, delay));
+  });
+
+  deadlineTimer = window.setTimeout(showOutsideMessage, 3500);
+})();
+
+  </script>
 </body>
 </html>
